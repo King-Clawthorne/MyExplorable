@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#ffffff" />
+		<meta name="description" content="An interactive guide to FFT convolution bloom and spectral dispersion." />
+		<title>How FFT Bloom Works</title>
+		<link rel="stylesheet" href="styles.css" />
+		<script src="cie1931.js" defer></script>
+		<script src="gpu.js" defer></script>
+		<script src="script.js" defer></script>
+	</head>
+	<body>
+		<main id="top" class="article">
+			<header class="article-header">
+				<h1>How FFT Bloom Works</h1>
+				<p class="byline">
+					<i>An interactive explanation of convolution and dispersion</i>
+				</p>
+				<p class="lede"> Bloom makes bright parts of an image glow beyond their edges. With a large point-spread kernel, a fast Fourier transform can make that blur practical. Add dispersion, and the colours in the halo drift apart like light passing through glass. </p>
+				<figure class="hero-figure">
+					<img id="hero-art" class="simulation-image" src="assets/spectral-point.png" alt="A bright point of light scattering into soft red, green, and blue rings that overlap" />
+					<figcaption> The Airy diffraction pattern of a point source, integrated across visible wavelengths. </figcaption>
+				</figure>
+				<p> We can build the effect from a few familiar ideas: isolate bright light, convolve it with a diffraction point-spread function, use the Fourier transform to accelerate that convolution, and integrate the wavelength-dependent results before compositing. </p>
+			</header>
+
+			<section class="section" id="glow">
+				<div class="section-content">
+					<h2>One point of light</h2>
+					<p> The example below is a single bright pixel convolved with an Airy point-spread function using a 2D FFT. Drag the point, lower its brightness below the threshold, or change the Airy disk radius. </p>
+					<div class="experiment glow-experiment">
+						<div class="experiment-head"> <span>INTERACTIVE EXAMPLE</span><span>DRAG THE LIGHT · CHANGE ITS INTENSITY</span> </div>
+						<canvas id="glow-canvas" tabindex="0" aria-label="Interactive light and bloom demo. Drag the light to reposition it."></canvas>
+						<div class="controls-row">
+							<label class="slider-control">BRIGHTNESS <span id="brightness-out">2.4×</span><input id="brightness" type="range" min="0.4" max="4" value="2.4" step="0.1" /></label>
+							<label class="slider-control">AIRY FIRST-ZERO RADIUS <span id="radius-out">36 px</span><input id="radius" type="range" min="12" max="65" value="36" step="1" /></label>
+							<button id="toggle-threshold" class="pill-toggle" aria-pressed="true"> <span class="toggle-dot"></span> THRESHOLD ON </button>
+						</div>
+						<div class="plot-note"> <span>OUTPUT PREVIEW</span><span id="threshold-note">Only values above 1.0 enter the bloom pass.</span> </div>
+					</div>
+				</div>
+			</section>
+
+			<section class="section" id="convolution">
+				<div class="section-content">
+					<h2>The FFT step by step</h2>
+					<p> Convolution describes how a source image combines with a blur kernel. Imagine sliding the kernel over the image. At each location, multiply neighbouring pixels by the kernel weights and add the results. A compact kernel is cheap to apply directly while a wide, detailed lens response can be costly. For large kernels, the Fourier transform gives us another route. The convolution theorem tells us that convolving two images in space is equivalent to multiplying their Fourier transforms frequency by frequency. Here the kernel is an ideal circular-aperture Airy pattern: its intensity is proportional to <i>[2 J₁(u) / u]²</i>, where <i>J₁</i> is a Bessel function. Its central disk and dimmer rings are the diffraction response to a point source. </p>
+					<div class="math-strip">
+						<span class="math-symbol">( f ∗ k ) (x)</span><span class="math-equals">=</span><span class="math-copy">sum every source pixel <i>f</i> against a shifted kernel <i>k</i></span>
+					</div>
+					<div class="fft-visual">
+						<div class="fft-panel">
+							<div class="panel-title"> <span>01 / IMAGE</span><span>SPACE</span> </div>
+							<canvas id="fft-source" aria-label="Bright source image"></canvas><span class="axis-label">A bright source and a dark field</span>
+						</div>
+						<div class="fft-operator"> <span>IMAGE</span><b>→</b><span>FFT</span> </div>
+						<div class="fft-panel">
+							<div class="panel-title"> <span>02 / SPECTRUM PRODUCT</span><span>FREQUENCY</span> </div>
+							<canvas id="fft-kernel" aria-label="Frequency domain product visualization"></canvas><span class="axis-label">Image and kernel spectra multiplied</span>
+						</div>
+						<div class="fft-operator"> <span>iFFT</span><b>→</b><span>IMAGE</span> </div>
+						<div class="fft-panel result-panel">
+							<div class="panel-title"> <span>03 / BLOOM</span><span>IMAGE</span> </div>
+							<canvas id="fft-result" aria-label="Bloom result from convolution"></canvas><span class="axis-label">Transform back: the glow appears</span>
+						</div>
+					</div>
+					<div class="fft-caption">
+						<span><i>F</i>{<i>f</i> ∗ <i>k</i>} = <i>F</i>{<i>f</i>} · <i>F</i>{<i>k</i>}</span>
+						<span>Try a broader point-spread function</span>
+					</div>
+					<div class="controls-row kernel-controls">
+						<label class="slider-control">AIRY FIRST-ZERO RADIUS<span id="kernel-out">42 px</span><input id="kernel" type="range" min="18" max="90" value="42" step="1"/></label>
+						<button id="kernel-preset" class="text-button">Reset to round lens</button>
+					</div>
+					<p class="fine-print">These previews use a discrete 2D FFT, a zero-padded source, and a normalized Airy kernel. The spectrum view integrates 31 wavelength samples from 400 to 700 nm. Production renders can use finer spectral sampling and calibrated lens data.</p>
+				</div>
+			</section>
+
+			<section class="section" id="dispersion">
+				<div class="section-content">
+					<h2>How wavelength changes the rings</h2>
+					<p>Light contains a continuous range of wavelengths. A dispersive lens gives each wavelength its own point-spread function: longer red wavelengths and shorter blue wavelengths spread by slightly different amounts, with every hue between them contributing too. All 31 wavelength samples share the same centre. The slider sets the difference between the first dark ring radii at 400 and 700 nm. At 24 px, the violet ring lies 12 px inside the 550 nm reference ring and the red ring lies 12 px outside it.</p>
+					<div class="experiment dispersion-experiment">
+						<div class="experiment-head">
+							<span>INTERACTIVE EXAMPLE</span>
+							<span>ADJUST SPECTRAL SPREAD</span>
+						</div>
+						<canvas id="dispersion-canvas" tabindex="0" aria-label="Interactive spectral bloom rendered by integrating wavelength-dependent Airy point-spread functions."></canvas>
+						<div class="dispersion-footer">
+							<label class="slider-control">SPECTRAL SPREAD<span id="dispersion-out">8 px</span><input id="dispersion-amount" type="range" min="0" max="24" value="8" step="1"/></label>
+							<div class="spectrum-legend">
+								<span>400 nm</span>
+								<i aria-label="Visible spectrum from violet to red"></i>
+								<span>700 nm</span>
+							</div>
+						</div>
+						<div class="plot-note">
+							<span>SAMPLED VISIBLE SPECTRUM</span>
+							<span>31 wavelength-dependent point-spread functions are integrated.</span>
+						</div>
+					</div>
+					<p class="fine-print">Colour matching data: International Commission on Illumination (CIE), <a href="https://doi.org/10.25039/CIE.DS.xvudnb9b">CIE 1931 colour-matching functions, 2-degree standard observer</a> (2019).</p>
+					<aside class="insight">
+						<p><b>A useful mental model</b><br/>Bloom describes how light spreads. Dispersion gives each wavelength its own spread.</p>
+					</aside>
+				</div>
+			</section>
+
+			<section class="section" id="hexagonal-source">
+				<h2>What happens to a hexagon of light?</h2>
+				<p>Picture a luminous hexagonal object against a dark background. Every point on its glowing surface sends light outward, and that light spreads into a small diffraction pattern. The patterns overlap, softening the object's edges and carrying light past its corners. Red light spreads a little farther than violet. Turn bloom off to reveal the object's sharp outline.</p>
+				<div class="experiment">
+					<img id="hexagon-canvas" class="simulation-image" src="assets/hexagon-bloom.png" alt="Spectral diffraction bloom from a hexagonal light"/>
+					<label><input id="hexagon-bloom" type="checkbox" checked/>Show bloom</label>
+				</div>
+				<h3>Why does a six-bladed lens make six spikes?</h3>
+				<p>Now use a hexagon as the shape of a lens opening and look at a distant point of light. Diffraction at each pair of parallel edges forms a line at right angles to those edges. The hexagon has three edge directions, so the lines cross at the centre and extend outward as six spikes.</p>
+				<div class="experiment">
+					<img id="hexagon-diffraction" class="simulation-image" src="assets/hexagon-diffraction.png" alt="Diffraction from a point source through a hexagonal pupil, showing six radial spikes"/>
+				</div>
+				<p>Every wavelength makes a slightly different-sized version of the same diffraction pattern. Red light reaches farther along each spike than violet light does. The display brightens faint details so the spikes remain visible beyond the central spot.</p>
+			</section>
+
+			<section class="section" id="night-photograph">
+				<h2>Starlight through a hexagonal aperture</h2>
+				<figure class="photo-example">
+					<figcaption>Original photograph</figcaption>
+					<img src="assets/orbit-night.jpg" width="1280" height="851" loading="lazy" alt="City lights beneath a curved green horizon, seen from the International Space Station"/>
+				</figure>
+				<figure class="photo-example">
+					<figcaption>With bloom</figcaption>
+					<img src="assets/orbit-night-bloom.webp" width="1280" height="851" loading="lazy" alt="The same orbital view with six-point diffraction spikes around stars and a softer glow over the city lights"/>
+				</figure>
+				<p>The JPEG records stars and city lights in a limited brightness range. For this simulation, a bright pixel against a dark neighbourhood gets a larger exposure boost than an equally bright pixel surrounded by other lights. This estimates highlight intensity for the effect. A soft luminance mask feeds the whole frame into the 31-wavelength hexagonal diffraction kernel, then a tone curve compresses the result for display.</p>
+				<p>Photograph by Reid Wiseman, NASA, aboard the International Space Station on July 15, 2014. <a href="https://images.nasa.gov/details/iss040e063570">View the NASA photograph</a>.</p>
+			</section>
+
+			<footer class="footer">
+				<div>
+					<span>END OF EXPLORATION</span>
+					<a href="#top">Return to the top</a>
+				</div>
+			</footer>
+		</main>
+	</body>
+</html>
