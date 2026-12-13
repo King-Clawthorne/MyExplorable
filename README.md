@@ -10,7 +10,7 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 
 ## Explore
 
-- Drag the light source and adjust brightness, glow radius, and threshold.
+- Drag the light source and adjust brightness and glow radius.
 - Change the point spread kernel width in the FFT convolution diagram.
 - Adjust spectral spread to explore wavelength-dependent chromatic dispersion.
 - Select pipeline stages to see how the bloom effect is assembled.

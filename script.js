@@ -19,7 +19,6 @@
 	const controls = {
 		brightness: byId("brightness"),
 		radius: byId("radius"),
-		threshold: byId("toggle-threshold"),
 		kernel: byId("kernel"),
 		dispersion: byId("dispersion-amount"),
 	};
@@ -27,7 +26,6 @@
 	const state = {
 		brightness: Number(controls.brightness.value),
 		radius: Number(controls.radius.value),
-		threshold: true,
 		kernel: Number(controls.kernel.value),
 		dispersion: Number(controls.dispersion.value),
 		pointer: { x: 0.5, y: 0.5 },
@@ -356,8 +354,7 @@
 		sourceWidth = width;
 		sourceHeight = canvas.getBoundingClientRect().height;
 		const source = canvasPoint(canvas, state.pointer.x, state.pointer.y);
-		const passes = state.threshold ? Math.max(0, state.brightness - 1) : state.brightness;
-		const field = pointField({sourceX: source.x, sourceY: source.y, firstZeroPixels: state.radius, strength: passes});
+		const field = pointField({sourceX: source.x, sourceY: source.y, firstZeroPixels: state.radius, strength: state.brightness});
 		renderField(canvas, field, {exposure: 220, grid: true});
 	}
 
@@ -499,9 +496,6 @@
 		byId("radius-out").textContent = `${state.radius} px`;
 		byId("kernel-out").textContent = `${state.kernel} px`;
 		byId("dispersion-out").textContent = `${state.dispersion} px`;
-		controls.threshold.setAttribute("aria-pressed", String(state.threshold));
-		controls.threshold.lastChild.textContent = state.threshold ? " THRESHOLD ON" : " THRESHOLD OFF";
-		byId("threshold-note").textContent = state.threshold ? "Only values above 1.0 enter the bloom pass." : "All values contribute to the glow.";
 	}
 
 	function drawAll() {
@@ -558,12 +552,6 @@
 
 	controls.radius.addEventListener("input", () => {
 		state.radius = Number(controls.radius.value);
-		updateLabels();
-		drawGlow();
-	});
-
-	controls.threshold.addEventListener("click", () => {
-		state.threshold = !state.threshold;
 		updateLabels();
 		drawGlow();
 	});
