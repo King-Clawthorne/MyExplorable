@@ -158,21 +158,6 @@ button {
 	font: inherit;
 }
 
-.pill-toggle {
-	padding: 6px 10px;
-	border: 1px solid #aaa;
-	border-radius: 3px;
-	background: #f7f7f7;
-	color: #222;
-	font: 11px var(--sans);
-	white-space: nowrap;
-	cursor: pointer;
-}
-
-.toggle-dot {
-	display: none;
-}
-
 .plot-note {
 	display: flex;
 	justify-content: space-between;
@@ -405,10 +390,6 @@ button {
 		min-width: 38%;
 	}
 
-	.pill-toggle {
-		align-self: center;
-	}
-
 	.plot-note {
 		flex-direction: column;
 		gap: 2px;
@@ -438,4 +419,12 @@ button {
 .photo-example figcaption {
 	margin-bottom: 0.4rem;
 	text-align: left;
+}
+
+canvas.static-fallback {
+	background: #080c12 url("assets/spectral-point.png") center / contain no-repeat;
+}
+
+canvas.spectrum-fallback {
+	background-image: none;
 }

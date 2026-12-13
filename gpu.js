@@ -28,19 +28,13 @@ function createBloomGPU(width, height, wavelengthToRgb) {
 	}
 
 	const product = program(`
-    uniform vec2 grid, extent, point, sourceSize;
+    uniform vec2 grid, extent, point;
     uniform float radius, spread, strength;
     uniform bool spectral;
     uniform vec3 weights[31];
     layout(location=0) out vec4 re;
     layout(location=1) out vec4 im;
 
-    float boxSpectrum(float cycles, float count) {
-		if (cycles == 0. || count == 1.) return 1.;
-		float angle = 3.141592654 * cycles;
-		return sin(count * angle) / (count * sin(angle));
-    }
-	
     void main() {
 		vec2 bin = floor(gl_FragCoord.xy);
 		bin -= step(grid * .5, bin) * grid;
@@ -60,20 +54,7 @@ function createBloomGPU(width, height, wavelengthToRgb) {
 			if (!spectral) break;
 		}
 		
-		float source = strength;
-		if (sourceSize.y > 0. && (any(notEqual(a, vec3(0.))) || any(notEqual(b, vec3(0.))))) {
-			float sum = 0., area = 0.;
-			for (int y = 0; y <= int(sourceSize.y); ++y) {
-				float count = 2.*floor(sourceSize.x*(1.-float(y)/(2.*sourceSize.y)))+1.;
-				float mass = count * (y == 0 ? 1. : 2.);
-				sum += mass * boxSpectrum(bin.x/grid.x, count) * cos(6.283185307 * bin.y * float(y) / grid.y);
-				area += mass;
-			}
-			
-			source *= sum / area;
-		}
-		
-		re = vec4(a * source, 1); im = vec4(b * source, 1);
+		re = vec4(a * strength, 1); im = vec4(b * strength, 1);
     }`);
 
 	const butterfly = program(`
@@ -176,8 +157,6 @@ function createBloomGPU(width, height, wavelengthToRgb) {
 		gl.uniform2f(uniform(product, "grid"), width, height);
 		gl.uniform2f(uniform(product, "point"), 0.25 + 0.5 * field.sourceX, 0.25 + 0.5 * field.sourceY);
 
-		const [rx, ry] = field.halfSize ?? [0, 0];
-		gl.uniform2f(uniform(product, "sourceSize"), rx, ry);
 		gl.uniform1f(uniform(product, "radius"), field.firstZeroPixels);
 		gl.uniform1f(uniform(product, "strength"), field.strength ?? 1);
 		gl.uniform1f(uniform(product, "spread"), field.dispersionPixels ?? 0);

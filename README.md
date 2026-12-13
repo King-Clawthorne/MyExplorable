@@ -6,14 +6,13 @@ An interactive explorable explanation of convolution-based bloom accelerated wit
 
 ## Run locally
 
-Open `index.html` in a modern browser. No build step or dependencies are required. WebGL 2 evaluates the circular aperture transfer function and the point-source spectrum, integrates the wavelength contributions, and runs a two-dimensional inverse FFT. Browsers without floating-point WebGL 2 render targets use the JavaScript FFT.
+Open `index.html` in a modern browser. No build step or dependencies are required. Browsers without floating-point WebGL 2 render targets show static illustrations instead of interactive previews.
 
 ## Explore
 
 - Drag the light source and adjust brightness and glow radius.
 - Change the point spread kernel width in the FFT convolution diagram.
 - Adjust spectral spread to explore wavelength-dependent chromatic dispersion.
-- Select pipeline stages to see how the bloom effect is assembled.
 
 ## Files
 
