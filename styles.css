@@ -406,25 +406,387 @@ button {
 	}
 }
 
-.photo-example {
-	margin: 1.25rem 0;
-}
-
-.photo-example img {
-	display: block;
-	width: 100%;
-	height: auto;
-}
-
-.photo-example figcaption {
-	margin-bottom: 0.4rem;
-	text-align: left;
-}
-
 canvas.static-fallback {
 	background: #080c12 url("assets/spectral-point.png") center / contain no-repeat;
 }
 
 canvas.spectrum-fallback {
 	background-image: none;
+}
+
+/* Reading layout and interactive figures */
+
+body {
+	background: #fafaf8;
+	 color: #161a29;
+	 font-size: 18px;
+	 line-height: 1.62;
+}
+
+.article {
+	width: min(710px, calc(100% - 36px));
+	margin: 42px auto 64px;
+}
+
+.meta,
+nav {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	font: 600 12px var(--sans);
+	letter-spacing: 0.07em;
+	text-transform: uppercase;
+}
+
+.meta {
+	color: #50557a;
+	border-top: 2px solid;
+	padding-top: 12px;
+}
+
+.article-header h1 {
+	font-size: clamp(32px, 7vw, 54px);
+	text-wrap: balance;
+	letter-spacing: -0.055em;
+	margin: 24px 0 12px;
+}
+
+.lede {
+	font-size: clamp(19px, 3vw, 23px);
+	line-height: 1.42;
+	color: #414455;
+	margin-bottom: 26px;
+}
+
+#progress {
+	position: fixed;
+	top: 0;
+	left: 0;
+	height: 4px;
+	background: linear-gradient(90deg, #6554bb, #4d97bd, #52b391, #edb449, #e85b56);
+	z-index: 5;
+}
+
+/* Photo comparison */
+
+.opening {
+	margin: 0;
+}
+
+.compare {
+	position: relative;
+	overflow: hidden;
+	margin: 0;
+	--split: 44%;
+	isolation: isolate;
+}
+
+.compare img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 8px;
+}
+
+.compare .after {
+	position: absolute;
+	inset: 0;
+	clip-path: inset(0 0 0 var(--split));
+}
+
+.compare span {
+	position: absolute;
+	top: 16px;
+	left: 16px;
+	background: #080e1cbc;
+	color: white;
+	font: 12px var(--sans);
+	padding: 5px 10px;
+	border-radius: 4px;
+}
+
+.compare span + span {
+	left: auto;
+	right: 16px;
+}
+
+.compare i {
+	position: absolute;
+	left: var(--split);
+	top: 0;
+	height: 100%;
+	width: 2px;
+	background: white;
+}
+
+.compare i:before {
+	content: "↔";
+	display: grid;
+	place-items: center;
+	position: absolute;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	background: white;
+	border-radius: 50%;
+	width: 38px;
+	height: 38px;
+	font: 22px var(--sans);
+	box-shadow: 0 2px 12px #0005;
+}
+
+.compare input[type="range"] {
+	appearance: none;
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	margin: 0;
+	height: 100%;
+	cursor: ew-resize;
+}
+
+.compare input::-webkit-slider-thumb {
+	appearance: none;
+	width: 1px;
+	height: 100vh;
+}
+
+.compare:focus-within {
+	outline: 3px solid #6962bc;
+	outline-offset: 4px;
+}
+
+figcaption {
+	font: 13px/1.5 var(--sans);
+	margin-top: 10px;
+}
+
+/* Navigation and headings */
+
+nav {
+	margin: 28px 0;
+	flex-wrap: wrap;
+	gap: 14px;
+	border-block: 1px solid #ccd0dc;
+	padding: 16px 0;
+}
+
+nav a {
+	text-decoration: none;
+}
+
+nav a:hover {
+	text-decoration: underline;
+}
+
+.section {
+	margin-top: 54px;
+}
+
+.section h2 {
+	font-size: clamp(29px, 5vw, 39px);
+	letter-spacing: -0.04em;
+}
+
+h3 {
+	font-size: 25px;
+	line-height: 1.2;
+	margin: 34px 0 12px;
+}
+
+/* Experiment panels */
+
+.lab,
+fieldset,
+details {
+	padding: clamp(14px, 4vw, 26px);
+	border: 1px solid #d8dbe6;
+	background: white;
+	border-radius: 10px;
+	margin: 22px 0;
+	font: 15px/1.5 var(--sans);
+	min-width: 0;
+}
+
+.lab h4 {
+	font: 600 12px var(--sans);
+	color: #4c5167;
+	margin: 18px 0 9px;
+}
+
+.lab h4:first-child {
+	margin-top: 0;
+}
+
+.lab .slider-control {
+	margin: 18px 0;
+}
+
+/* Nine-pixel convolution */
+
+.pixels {
+	display: grid;
+	grid-template-columns: repeat(9, minmax(0, 1fr));
+	gap: 4px;
+}
+
+.pixels > * {
+	display: grid;
+	place-items: center;
+	min-width: 0;
+	height: 52px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	font: clamp(11px, 2vw, 16px) var(--mono);
+}
+
+.pixels .active {
+	box-shadow: inset 0 0 0 3px #f2bc53;
+}
+
+/* Controls and results */
+
+button,
+summary,
+select,
+input[type="checkbox"] {
+	cursor: pointer;
+}
+
+input[type="checkbox"] {
+	accent-color: #505590;
+}
+
+output {
+	display: block;
+	margin: 16px 0 0;
+	color: #414580;
+}
+
+#sum {
+	font: clamp(12px, 3vw, 17px) var(--mono);
+}
+
+/* Frequency experiment */
+
+.wave {
+	height: 68px;
+	border-radius: 4px;
+}
+
+summary {
+	font-weight: bold;
+	color: var(--link);
+}
+
+details p:first-of-type {
+	margin: 12px 0 0;
+}
+
+/* FFT grid and legend */
+
+.cost-view {
+	display: grid;
+	grid-template-columns: 40% 1fr;
+	align-items: center;
+	gap: 20px;
+}
+
+.grid-frame,
+.grid-frame div {
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1;
+	grid-template-columns: 100%;
+}
+
+.grid-frame {
+	background: #f1f2f7;
+	width: 100%;
+}
+
+#fftSquare,
+.key:nth-child(3)::before {
+	background: #b6c9ec;
+}
+
+#neededSquare,
+.key:nth-child(2)::before {
+	background: #f3b452;
+}
+
+#neededSquare div,
+.key:first-child::before {
+	background: #292f64;
+}
+
+.key::before {
+	content: "";
+	display: inline-block;
+	width: 11px;
+	height: 11px;
+	margin-right: 7px;
+}
+
+@media (max-width: 540px) {
+	.cost-view {
+		grid-template-columns: 1fr;
+	}
+
+	.grid-frame {
+		width: min(100%, 225px);
+		margin: auto;
+	}
+}
+
+/* Quiz */
+
+fieldset button {
+	border: 1px solid #bdc0d3;
+	background: white;
+	color: #353966;
+	padding: 9px;
+	border-radius: 6px;
+	font: 14px var(--sans);
+}
+
+fieldset button {
+	margin: 4px 6px 4px 0;
+}
+
+fieldset button[aria-pressed="true"] {
+	background: #414580;
+	color: white;
+}
+
+legend {
+	font-weight: bold;
+	padding: 0 5px;
+}
+
+/* Mobile layout */
+
+@media (max-width: 600px) {
+	.article {
+		margin-top: 22px;
+	}
+
+	nav {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		text-align: center;
+		font-size: 11px;
+	}
+
+	.experiment-head {
+		font-size: 9px;
+	}
+
+	.pixels {
+		gap: 2px;
+	}
+
+	.pixels .active {
+		box-shadow: inset 0 0 0 2px #f2bc53;
+	}
 }

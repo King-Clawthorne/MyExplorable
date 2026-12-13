@@ -24,7 +24,6 @@
 		kernel: Number(controls.kernel.value),
 		dispersion: Number(controls.dispersion.value),
 		pointer: { x: 0.5, y: 0.5 },
-		dragging: false,
 	};
 
 	function fitCanvas(canvas) {
@@ -159,32 +158,7 @@
 		drawDispersion();
 	}
 
-	function setPointer(canvas, event) {
-		const rect = canvas.getBoundingClientRect();
-		state.pointer.x = Math.min(0.92, Math.max(0.08, (event.clientX - rect.left) / rect.width));
-		state.pointer.y = Math.min(0.88, Math.max(0.12, (event.clientY - rect.top) / rect.height));
-		drawGlow();
-	}
-
 	const glowCanvas = byId("glow-canvas");
-	glowCanvas.addEventListener("pointerdown", (event) => {
-		state.dragging = true;
-		glowCanvas.setPointerCapture(event.pointerId);
-		setPointer(glowCanvas, event);
-	});
-
-	glowCanvas.addEventListener("pointermove", (event) => {
-		if (state.dragging) setPointer(glowCanvas, event);
-	});
-
-	glowCanvas.addEventListener("pointerup", () => {
-		state.dragging = false;
-	});
-
-	glowCanvas.addEventListener("pointercancel", () => {
-		state.dragging = false;
-	});
-
 	glowCanvas.addEventListener("keydown", (event) => {
 		const step = event.shiftKey ? 0.08 : 0.025;
 		if (event.key === "ArrowLeft") state.pointer.x -= step;

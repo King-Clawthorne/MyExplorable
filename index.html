@@ -10,22 +10,26 @@
 		<link rel="stylesheet" href="styles.css" />
 		<script src="cie1931.js" defer></script>
 		<script src="gpu.js" defer></script>
+		<script src="labs.js" defer></script>
 		<script src="script.js" defer></script>
 	</head>
 	<body>
+		<div id="progress" aria-hidden="true"></div>
 		<main id="top" class="article">
 			<header class="article-header">
+				<div class="meta">Cohen Thomas <span>10 min exploration</span></div>
 				<h1>How FFT Bloom Works</h1>
-				<p>By Cohen Thomas</p>
-				<p class="byline">
-					<i>An interactive explanation of convolution and dispersion</i>
-				</p>
-				<p class="lede"> Bloom makes bright parts of an image glow beyond their edges. With a large point-spread kernel, a fast Fourier transform can make that blur practical. Add dispersion, and the colours in the halo drift apart like light passing through glass. </p>
-				<figure class="hero-figure">
-					<img id="hero-art" class="simulation-image" src="assets/spectral-point.png" alt="A bright point of light scattering into soft red, green, and blue rings that overlap" />
-					<figcaption> The Airy diffraction pattern of a point source, integrated across visible wavelengths. </figcaption>
-				</figure>
-				<p> We can build the effect from a few familiar ideas: isolate bright light, convolve it with a diffraction point-spread function, use the Fourier transform to accelerate that convolution, and integrate the wavelength-dependent results before compositing. </p>
+				<p class="lede">Slide across this view from orbit. A few dots turn into six-pointed stars. Thousands more melt into pools of light. How can one operation draw both?</p>
+				<figure class="opening">
+					<div class="compare">
+					<img src="assets/orbit-night.jpg" width="1280" height="851" alt="Stars above a thin green horizon and city lights seen from the International Space Station"/>
+					<img class="after" src="assets/orbit-night-bloom.webp" alt="The same scene with starbursts and glowing cities"/>
+					<span>Original</span><span>Bloom</span>
+					<i aria-hidden="true"></i>
+					<input type="range" id="split" min="0" max="100" value="44" aria-label="Percentage of original photograph visible"/>
+				</div>
+					<figcaption>Drag the divider · <a href="https://images.nasa.gov/details/iss040e063570">Photograph by Reid Wiseman, NASA</a></figcaption></figure>
+				<nav aria-label="Chapters"><a href="#glow">Light</a><a href="#pixels">Pixels</a><a href="#convolution">FFT</a><a href="#dispersion">Colour</a><a href="#hexagonal-source">Shape</a><a href="#test">Quiz</a></nav>
 			</header>
 
 			<p id="gpu-fallback" class="fine-print" role="status" hidden>Interactive previews require WebGL 2 with floating-point render targets. Static illustrations are shown instead.</p>
@@ -33,10 +37,11 @@
 			<section class="section" id="glow">
 				<div class="section-content">
 					<h2>One point of light</h2>
-					<p> The example below is a single bright pixel convolved with an Airy point-spread function using a 2D FFT. Drag the point, adjust its brightness, or change the Airy disk radius. </p>
+					<p>Imagine covering the photograph with black paper and poking a hole just big enough to see one star. Enlarge that speck. Even a perfectly focused circular lens spreads the light into a bright disk surrounded by faint rings. Waves passing through different parts of the opening reinforce each other in some places and cancel in others.</p>
+					<p>That little portrait of a point is the lens's <strong>point-spread function</strong>, or PSF. An ideal circular opening produces an Airy pattern. Try doubling the brightness without changing the size of the disk.</p>
 					<div class="experiment glow-experiment">
-						<div class="experiment-head"> <span>INTERACTIVE EXAMPLE</span><span>DRAG THE LIGHT · CHANGE ITS INTENSITY</span> </div>
-						<canvas id="glow-canvas" tabindex="0" aria-label="Interactive light and bloom demo. Drag the light to reposition it."></canvas>
+						<div class="experiment-head"> <span>INTERACTIVE EXAMPLE</span><span>ADJUST BRIGHTNESS AND RADIUS</span> </div>
+						<canvas id="glow-canvas" tabindex="0" aria-label="Interactive light and bloom demo. Use arrow keys to reposition the light."></canvas>
 						<div class="controls-row">
 							<label class="slider-control">BRIGHTNESS <span id="brightness-out">2.4×</span><input id="brightness" data-gpu-control type="range" min="0.4" max="4" value="2.4" step="0.1" /></label>
 							<label class="slider-control">AIRY FIRST-ZERO RADIUS <span id="radius-out">36 px</span><input id="radius" data-gpu-control type="range" min="12" max="65" value="36" step="1" /></label>
@@ -46,13 +51,50 @@
 				</div>
 			</section>
 
+			<p>Watch the first dark ring. Brightness lifts the faint outer rings into view, so the glow can seem to grow. Yet the first dark ring stays put. Its distance from the centre is the <em>first-zero radius</em>. Move the radius slider instead and the dark ring travels with it.</p>
+			<p>Try a radius of 20 pixels, then 40. With twice the radius, the central disk covers four times the area. The weights in the pattern sum to one. Spreading the same amount of light over a larger area makes the centre dimmer.</p>
+			<section class="section" id="pixels">
+				<h2>Build a glow with nine pixels</h2>
+				<p>Start with a row of nine pixels and a single star worth eight units of light. At the initial setting, four units stay at the star's position, two go to the pixel immediately to its left and two go to the pixel immediately to its right. These three weights, <strong>25%, 50%, 25%</strong>, form the blur kernel.</p>
+				<p>Keep the slider at 25% per side. The middle pixel starts dark in the source row but already receives two units in the result. How much light will it receive when a second, equally bright star appears immediately to its right?</p>
+				<p>Switch on the second star. Select any pixel in the result to see which source pixels contribute to it. The calculation treats positions beyond either end of the row as zero.</p>
+				<div class="lab">
+					<label><input type="checkbox" id="second"/> Second star</label>
+					<h4>Source - units of light</h4><div id="sourceRow" class="pixels"></div>
+					<h4>Result - select a pixel</h4><div id="resultRow" class="pixels"></div>
+					<output id="sum"></output>
+					<label class="slider-control">LIGHT SENT TO EACH SIDE <span id="shareLabel"></span><input id="share" type="range" min="0" max="50" step="5" value="25"/></label>
+					<div id="total"></div>
+				</div>
+				<p>With both stars on at 25% per side, the middle pixel receives two units from the left and two from the right. All three central pixels in the result now have four units each. Overlapping halos can fill the gaps between city lights in much the same way.</p>
+				<p>Increase the slider to 50% per side. Each star sends four units left and four right, leaving zero at its own position. The middle pixel now receives eight units. The two outer bright pixels receive four each, accounting for all 16 units.</p>
+				<p>Move the slider back to 0% to recover the original row. At every setting, the three weights add up to 100%. Applying the same kernel at each position to calculate the output is called <strong>convolution</strong>.</p>
+			</section>
+
 			<section class="section" id="convolution">
 				<div class="section-content">
 					<h2>The FFT step by step</h2>
-					<p> Convolution describes how a source image combines with a blur kernel. Imagine sliding the kernel over the image. At each location, multiply neighbouring pixels by the kernel weights and add the results. A compact kernel is cheap to apply directly while a wide, detailed lens response can be costly. For large kernels, the Fourier transform gives us another route. The convolution theorem tells us that convolving two images in space is equivalent to multiplying their Fourier transforms frequency by frequency. Here the kernel is an ideal circular-aperture Airy pattern: its intensity is proportional to <i>[2 J₁(u) / u]²</i>, where <i>J₁</i> is a Bessel function. Its central disk and dimmer rings are the diffraction response to a point source. </p>
-					<div class="math-strip">
-						<span class="math-symbol">( f ∗ k ) (x)</span><span class="math-equals">=</span><span class="math-copy">sum every source pixel <i>f</i> against a shifted kernel <i>k</i></span>
+					<p>Now give every pixel in a 1920 x 1080 frame a 101 x 101 neighbourhood. A straightforward implementation visits over 21 billion neighbours per frame. Double the kernel width and the work roughly quadruples. How does the kernel affect a repeating pattern?</p>
+					<h3>Which stripes will disappear?</h3>
+					<p>Picture a row of evenly spaced streetlights seen through mist. Up close, each lamp has its own pool of light. Far down the street, the gaps fill in. To isolate that change, draw a smooth wave of brightness and vary how often it repeats across the frame. That count is its spatial frequency.</p>
+					<div class="lab">
+						<h4>Before blur</h4><div id="waveIn" class="wave"></div>
+						<h4>After Gaussian blur</h4><div id="waveOut" class="wave"></div>
+						<label class="slider-control">CYCLES ACROSS FRAME <span id="cyclesLabel"></span><input type="range" id="cycles" min="1" max="32" value="8"/></label>
+						<label class="slider-control">BLUR WIDTH <span id="sigmaLabel"></span><input type="range" id="sigma" min="0" max="5" step=".1" value="2"/></label>
+						<output id="contrast"></output>
 					</div>
+					<p>Leave the blur at 2% and find the first frequency where less than half the contrast survives. Try doubling the blur. How many cycles does it take now?</p>
+					<details><summary>Check the two frequencies</summary><p>Ten cycles at 2%, five at 4%. Doubling the width and halving the frequency keeps the same number of stripes under the blur. This example uses a bell-shaped Gaussian kernel.</p></details>
+					<p>The blurred stripes keep their spacing and their centres. For a symmetric Gaussian blur, one multiplier per frequency determines how much contrast remains. At high frequencies, the stripes merge into a uniform grey that matches the original average brightness.</p>
+					<h3>From stripes to a whole image</h3>
+					<p>A Fourier transform breaks a picture into waves with different spacings, directions and offsets. Add the waves back together to recover the picture, right down to a single sharp star. The fast Fourier transform, or <strong>FFT</strong>, computes those wave coefficients efficiently by reusing smaller transforms.</p>
+					<p>The same weighted sum from the nine-pixel example applies to an image <i>f</i> and a kernel <i>k</i>.</p>
+					<div class="math-strip">
+						<span class="math-symbol">( f * k ) (x)</span><span class="math-equals">=</span><span class="math-copy">sum every source pixel <i>f</i> against a shifted kernel <i>k</i></span>
+					</div>
+					<p>Transform both arrays, multiply matching coefficients, then use the inverse FFT to put the waves back together. This works even for an asymmetric lens. The coefficients are complex numbers, so multiplication can shift the waves as well as change their strength.</p>
+					<p>When widening the Airy disk, watch the middle panel. Low frequencies sit near the centre. Fine details live farther out. What happens to the bright region in the middle panel as the spot on the right grows?</p>
 					<div class="fft-visual">
 						<div class="fft-panel">
 							<div class="panel-title"> <span>01 / IMAGE</span><span>SPACE</span> </div>
@@ -70,21 +112,43 @@
 						</div>
 					</div>
 					<div class="fft-caption">
-						<span><i>F</i>{<i>f</i> ∗ <i>k</i>} = <i>F</i>{<i>f</i>} · <i>F</i>{<i>k</i>}</span>
+						<span><i>F</i>{<i>f</i> * <i>k</i>} = <i>F</i>{<i>f</i>} · <i>F</i>{<i>k</i>}</span>
 						<span>Try a broader point-spread function</span>
 					</div>
 					<div class="controls-row kernel-controls">
 						<label class="slider-control">AIRY FIRST-ZERO RADIUS<span id="kernel-out">42 px</span><input id="kernel" data-gpu-control type="range" min="18" max="90" value="42" step="1"/></label>
-						<button id="kernel-preset" data-gpu-control class="text-button">Reset to round lens</button>
+						<button id="kernel-preset" data-gpu-control class="text-button">Reset radius</button>
 					</div>
-					<p class="fine-print">These previews use a discrete 2D FFT, a zero-padded source, and a normalized Airy kernel. The spectrum view integrates 31 wavelength samples from 400 to 700 nm. Production renders can use finer spectral sampling and calibrated lens data.</p>
+					<p class="fine-print">The middle panel shows magnitude. It leaves out phase, which carries information about where the star sits.</p>
 				</div>
 			</section>
 
+			<h3>Why leave a black border?</h3>
+			<p>Imagine pushing a star off the right edge and seeing its glow enter from the left. A discrete Fourier transform treats the image as a repeating tile. Without extra space, light spills straight into the next copy. Padding with black pixels gives that spill somewhere to land before cropping. For a finite kernel 101 pixels wide, adding 100 columns in total is enough along that axis for full linear convolution.</p>
+			<section class="section" id="cost">
+				<h2>When two pixels quadruple the grid</h2>
+				<p>When rendering a 480 x 480 image, start with a square kernel 33 pixels wide. The padded image fits exactly into a 512 x 512 square. Increase the kernel width to 35 pixels. What happens to the empty space?</p>
+				<div class="lab">
+					<label class="slider-control">KERNEL WIDTH <span id="widthLabel"></span><input type="range" id="widthChoice" min="3" max="129" step="2" value="33"/></label>
+					<div class="cost-view">
+						<div class="grid-frame" aria-hidden="true"><div id="fftSquare"><div id="neededSquare"><div></div></div></div></div>
+						<div>
+							<div class="key">Image - 480 x 480</div>
+							<div class="key">With padding - <span id="needed"></span></div>
+							<div class="key">FFT grid - <span id="gridSize"></span></div>
+							<output id="work"></output>
+						</div>
+					</div>
+				</div>
+				<p>With a 35-pixel kernel, the padded image needs 514 samples along each axis. This FFT splits a row in half again and again, so it uses powers of two. The next size is 1,024. Doubling both dimensions quadruples the number of grid cells and adds one FFT stage along each axis. Other FFT algorithms can use more sizes.</p>
+				<p>Next, increase the kernel width from 35 to 105 pixels. A direct blur visits nine times as many neighbours per pixel. The FFT grid stays the same size. With the lens spectrum cached, each frame still requires one forward transform, one multiplication per frequency and one inverse transform.</p>
+				<p class="fine-print">The counts show how each method scales. A grid cell takes several operations to process, so the numbers alone cannot predict which method runs faster on a given GPU.</p>
+			</section>
 			<section class="section" id="dispersion">
 				<div class="section-content">
 					<h2>How wavelength changes the rings</h2>
-					<p>Light contains a continuous range of wavelengths. A dispersive lens gives each wavelength its own point-spread function: longer red wavelengths and shorter blue wavelengths spread by slightly different amounts, with every hue between them contributing too. All 31 wavelength samples share the same centre. The slider sets the difference between the first dark ring radii at 400 and 700 nm. At 24 px, the violet ring lies 12 px inside the 550 nm reference ring and the red ring lies 12 px outside it.</p>
+					<p>Turn the spread down to zero. All the rings line up. Now slowly separate them and look at the edge of the central disk. Where a dark ring cancels one colour, other colours can still shine through.</p>
+					<p>Diffraction alone makes the Airy pattern wider for longer wavelengths at a fixed aperture. Glass can also bend different wavelengths by different amounts, an effect called dispersion. This experiment models the colour separation with a single adjustable difference in radius. Every colour stays centred on the same point.</p>
 					<div class="experiment dispersion-experiment">
 						<div class="experiment-head">
 							<span>INTERACTIVE EXAMPLE</span>
@@ -104,6 +168,8 @@
 							<span>31 wavelength-dependent point-spread functions are integrated.</span>
 						</div>
 					</div>
+					<p id="radii"></p>
+					<p>Why sample 31 wavelengths when a screen only has red, green and blue channels? Imagine drawing just three sets of rings. Far from the centre, they can leave sharply coloured gaps. Samples every 10 nm from 400 to 700 nm fill in intermediate patterns. Colour-matching functions give each sample a weight for human vision before the result is displayed in RGB.</p>
 					<p class="fine-print">Colour matching data: International Commission on Illumination (CIE), <a href="https://doi.org/10.25039/CIE.DS.xvudnb9b">CIE 1931 colour-matching functions, 2-degree standard observer</a> (2019).</p>
 					<aside class="insight">
 						<p><b>A useful mental model</b><br/>Bloom describes how light spreads. Dispersion gives each wavelength its own spread.</p>
@@ -126,20 +192,12 @@
 				<p>Every wavelength makes a slightly different-sized version of the same diffraction pattern. Red light reaches farther along each spike than violet light does. The display brightens faint details so the spikes remain visible beyond the central spot.</p>
 			</section>
 
-			<section class="section" id="night-photograph">
-				<h2>Starlight through a hexagonal aperture</h2>
-				<figure class="photo-example">
-					<figcaption>Original photograph</figcaption>
-					<img src="assets/orbit-night.jpg" width="1280" height="851" loading="lazy" alt="City lights beneath a curved green horizon, seen from the International Space Station"/>
-				</figure>
-				<figure class="photo-example">
-					<figcaption>With bloom</figcaption>
-					<img src="assets/orbit-night-bloom.webp" width="1280" height="851" loading="lazy" alt="The same orbital view with six-point diffraction spikes around stars and a softer glow over the city lights"/>
-				</figure>
-				<p>The JPEG records stars and city lights in a limited brightness range. For this simulation, a bright pixel against a dark neighbourhood gets a larger exposure boost than an equally bright pixel surrounded by other lights. This estimates highlight intensity for the effect. A soft luminance mask feeds the whole frame into the 31-wavelength hexagonal diffraction kernel, then a tone curve compresses the result for display.</p>
-				<p>Photograph by Reid Wiseman, NASA, aboard the International Space Station on July 15, 2014. <a href="https://images.nasa.gov/details/iss040e063570">View the NASA photograph</a>.</p>
+			<section class="section" id="test">
+				<h2>Diagnose the render</h2>
+				<p>Three things have gone wrong in a night scene. For each problem, choose which change to try first.</p>
+				<div id="questions"></div>
+				<p>Look back at the opening image. A single star reveals the lens's response to a point of light. The city shows what happens when thousands of copies overlap. The FFT makes it possible to calculate all those overlaps together.</p>
 			</section>
-
 			<footer class="footer">
 				<div>
 					<span>END OF EXPLORATION</span>

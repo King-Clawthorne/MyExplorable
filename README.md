@@ -10,12 +10,18 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 
 ## Explore
 
-- Drag the light source and adjust brightness and glow radius.
+Allow about ten minutes for the article and experiments.
+
+- Slide between the original and processed orbital photograph.
+- Trace a nine-pixel convolution and measure contrast loss across spatial frequencies.
+- Explore how kernel width affects FFT grid size, then diagnose three rendering problems.
+- Adjust the brightness and glow radius of a point source.
 - Change the point spread kernel width in the FFT convolution diagram.
 - Adjust spectral spread to explore wavelength-dependent chromatic dispersion.
 
 ## Files
 
+- `labs.js` Photo comparison, pixel and frequency experiments, and quiz.
 - `index.html` Accessible page structure and explainer content.
 - `styles.css` Responsive layout, typography, and visual design.
 - `gpu.js` WebGL 2 shaders and FFT rendering passes.
